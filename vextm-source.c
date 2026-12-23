@@ -1,3 +1,4 @@
+// Modified 2026-12-23: added macOS support (GPLv2 section 2a notice).
 #include <obs-module.h>
 #include <graphics/image-file.h>
 #include <util/platform.h>
@@ -15,6 +16,11 @@ char* display_default_args[] = {"--tmdisplay"};
 #elif __linux__
 char* display_cmd = "flatpak";
 char* display_default_args[] = {"flatpak", "run", "-p", "com.dwabtech.TM", "--tmdisplay"};
+#elif __APPLE__
+// execvp() takes argv[0] from the first argument, so repeat the program path.
+#define TM_MAC_BINARY "/Applications/VEX Tournament Manager.app/Contents/MacOS/TM"
+char* display_cmd = TM_MAC_BINARY;
+char* display_default_args[] = {TM_MAC_BINARY, "--tmdisplay"};
 #else
 #error Unsupported platform
 #endif

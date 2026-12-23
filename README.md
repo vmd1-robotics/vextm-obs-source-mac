@@ -1,3 +1,9 @@
+# vextm-obs-source (macOS port)
+
+This is an unofficial macOS port of [DWAB Technology's vextm-obs-source](https://gitlab.com/dwabtech/vextm-obs-source). Download it from [Releases](https://github.com/vmd1-robotics/vextm-obs-source-mac/releases) and see [macOS](#macos-experimental) for installation. Report macOS problems [here](https://github.com/vmd1-robotics/vextm-obs-source-mac/issues), not upstream. The rest of this README is the upstream one.
+
+---
+
 # vextm-obs-source
 
 VEX Tournament Manager display source plugin for OBS Studio.
@@ -32,6 +38,33 @@ unzip -d ~/.config/obs-studio/plugins/ vextm-source.zip
 ```
 
 After that, restart OBS Studio and it should load the new plugin.
+
+## macOS (experimental)
+
+The macOS port has been tried once, on 2026-12-23 (macOS 27.2, OBS 33.0.3, Tournament Manager for Mac on the same computer), and the TM display appeared in OBS. A separate TM server and long runs have not been tested.
+
+In the source settings, enter the server as a host name or IP address only, such as `127.0.0.1`, not a URL.
+
+Requirements: Apple Silicon, OBS Studio in `/Applications/OBS.app` (tested with 33.0.3; OBS 32.2.2 crashes on macOS 27.2), Tournament Manager in `/Applications/VEX Tournament Manager.app` (an Intel app, so Rosetta is needed), the Xcode command line tools and `brew install simde`.
+
+To install a release, close OBS, unzip the download and move `vextm-source.plugin` into `~/Library/Application Support/obs-studio/plugins/`. It is not notarised, so macOS quarantines the download; remove the flag before opening OBS:
+```
+xattr -dr com.apple.quarantine ~/Library/Application\ Support/obs-studio/plugins/vextm-source.plugin
+```
+
+Build, using libobs headers that match your OBS version (not the `obs-studio` submodule, which may be newer):
+```
+git clone --depth 1 --branch 33.0.3 https://github.com/obsproject/obs-studio.git .deps/obs-studio
+make
+```
+
+Install, with OBS closed, then start OBS:
+```
+mkdir -p ~/Library/Application\ Support/obs-studio/plugins
+ditto build/vextm-source.plugin ~/Library/Application\ Support/obs-studio/plugins/vextm-source.plugin
+```
+
+The bundle is only ad-hoc signed and is not notarised. To uninstall, delete the `vextm-source.plugin` folder from the plugins folder.
 
 ## Usage
 

@@ -1,3 +1,4 @@
+// Modified 2026-12-23: macOS shared memory sizing (GPLv2 section 2a notice).
 #include <stdio.h>
 #include <stdint.h>
 #include <obs-module.h>
@@ -38,20 +39,38 @@ void* vextm_source_thread(void* arg) {
         pthread_exit(NULL);
     }
 
-    // Obtain a pointer to memory-mapped file data
-    uint8_t* imgbuf = (uint8_t*) shm_mmap(fd, IMG_BUF_SIZE);
-    if(imgbuf == NULL) {
-        shm_fd_close(fd, fb_name);
-        pthread_exit(NULL);
-    }
-
     // Open semaphore that will be signalled after a new frame is written to
-    // shared memory
+    // shared memory. It has to exist before the display process looks for it.
     char sem_name[16];
     snprintf(sem_name, 16, "/%s-sem", context->shmem);
     shm_sem_t frame_semaphore = shm_sem_create(sem_name);
     if(frame_semaphore == NULL) {
-        shm_mmap_close(imgbuf, IMG_BUF_SIZE);
+        shm_fd_close(fd, fb_name);
+        pthread_exit(NULL);
+    }
+
+#ifdef __APPLE__
+    // Show color bars until the display process has sized the shared memory
+    for(int i = 0; !shm_is_sized(fd, IMG_BUF_SIZE); i++) {
+        pthread_mutex_lock(&(context->mutex));
+        int keep_running = context->run_thread;
+        pthread_mutex_unlock(&(context->mutex));
+        if(keep_running == 0) {
+            shm_sem_close(frame_semaphore, sem_name);
+            shm_fd_close(fd, fb_name);
+            pthread_exit(NULL);
+        }
+        if((i % 20) == 0) {
+            obs_source_output_video(context->source, &obs_frame);
+        }
+        os_sleep_ms(25);
+    }
+#endif
+
+    // Obtain a pointer to memory-mapped file data
+    uint8_t* imgbuf = (uint8_t*) shm_mmap(fd, IMG_BUF_SIZE);
+    if(imgbuf == NULL) {
+        shm_sem_close(frame_semaphore, sem_name);
         shm_fd_close(fd, fb_name);
         pthread_exit(NULL);
     }

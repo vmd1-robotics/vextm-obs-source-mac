@@ -1,0 +1,47 @@
+# macOS build: produces build/vextm-source.plugin (see README.md)
+PROJECT := vextm-source
+BUNDLE := build/$(PROJECT).plugin
+BINARY := $(BUNDLE)/Contents/MacOS/$(PROJECT)
+
+SRCS = platform-posix.c \
+	   vextm-source.c \
+	   vextm-thread.c \
+	   colorbars.c
+
+# libobs headers must match the installed OBS version. The obs-studio submodule
+# may be newer, and OBS refuses to load modules built against a newer major
+# version.
+OBS_SOURCE ?= ./.deps/obs-studio
+OBS_APP ?= /Applications/OBS.app
+SIMDE_PREFIX ?= /opt/homebrew/opt/simde
+ARCH ?= arm64
+MACOS_MIN ?= 13.0
+
+CC = clang
+
+CFLAGS = -arch $(ARCH) -mmacosx-version-min=$(MACOS_MIN) -Wall -O2 -fPIC
+INCLUDES = -I. -I$(OBS_SOURCE)/libobs -I$(SIMDE_PREFIX)/include
+LDFLAGS = -arch $(ARCH) -mmacosx-version-min=$(MACOS_MIN) -bundle \
+	-F"$(OBS_APP)/Contents/Frameworks" -framework libobs
+
+OBJS := $(SRCS:%.c=build/obj/%.o)
+
+.PHONY: all clean
+
+all: $(BUNDLE)
+
+build/obj/%.o: %.c $(wildcard *.h) Makefile.Darwin
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) $(INCLUDES) -c $< -o $@
+
+$(BUNDLE): $(OBJS) macos/Info.plist data/locale/en-US.ini
+	rm -rf $@
+	mkdir -p $@/Contents/MacOS $@/Contents/Resources
+	$(CC) $(LDFLAGS) -o $(BINARY) $(OBJS)
+	cp macos/Info.plist $@/Contents/Info.plist
+	cp -R data/locale $@/Contents/Resources/
+	cp LICENSE $@/Contents/Resources/
+	codesign --force --sign - $@
+
+clean:
+	rm -rf build
